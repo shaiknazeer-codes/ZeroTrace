@@ -1,0 +1,34 @@
+WEBVTT
+
+00:00.000 --> 00:03.000
+[Music] Let's build your first ZeroTrace report.
+
+00:03.000 --> 00:07.000
+In Targets, register your site's exact hostname.
+
+00:07.000 --> 00:11.000
+Publish the TXT record, then click Verify DNS.
+
+00:11.000 --> 00:15.000
+Once verified, grant permission for that site only.
+
+00:15.000 --> 00:19.000
+In Overview, select your site and import a JSON report.
+
+00:19.000 --> 00:23.000
+Open a finding to see its severity and source.
+
+00:23.000 --> 00:27.000
+Check the evidence, then select Create report.
+
+00:27.000 --> 00:31.000
+Confirm the assessment and generate your report.
+
+00:31.000 --> 00:35.000
+Follow the suggested steps, then verify the fix.
+
+00:35.000 --> 00:39.000
+Download the PDF or JSON file and keep it private.
+
+00:39.000 --> 00:42.000
+Ready? Sign in and open Targets.

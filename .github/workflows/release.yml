@@ -1,0 +1,47 @@
+name: ZeroTrace verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      COMPOSE_PROJECT_NAME: zerotrace
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check tracked credentials and local templates
+        run: |
+          python3 tests/check-example.py
+          cp .env.example .env
+          docker compose config --quiet
+      - name: Development build and migration
+        run: |
+          docker compose build migrate
+          docker compose build web
+          docker compose up -d --no-build --wait --wait-timeout 120
+      - name: API, UI, isolation, retention and worker checks
+        shell: pwsh
+        run: ./tests/run.ps1
+      - name: Local browser walkthrough with simulated providers
+        env:
+          COMPOSE_PROJECT_NAME: zerotrace-walkthrough
+        run: |
+          npm ci --prefix tests/browser --ignore-scripts --no-audit
+          docker compose -f tests/browser/compose.yaml up -d --wait --wait-timeout 120
+          node tests/browser/walkthrough.mjs
+          docker compose -f tests/browser/compose.yaml stop
+      - name: Build and smoke test release images using temporary credentials
+        run: |
+          python3 tests/smoke-config.py
+          release() { docker compose -p zerotrace-smoke --env-file .secrets/release-test/settings -f compose.production.yaml "$@"; }
+          release config --quiet
+          release build migrate
+          release build web
+          release up -d --no-build --wait --wait-timeout 150
+          python3 tests/verify-release.py

@@ -1,0 +1,13 @@
+# Private configuration lives outside the checkout.
+PUBLIC_ORIGIN=https://security.example.com
+ZT_SECRET_DIR=/etc/zerotrace/secrets
+WEB_PORT=3100
+SUPABASE_URL=https://your-project.supabase.co
+LLM_ENABLED=false
+LLM_ENDPOINT=https://api.openai.com/v1/chat/completions
+LLM_ALLOWED_HOST=api.openai.com
+LLM_MODEL=gpt-4o-mini
+OSV_ENABLED=false
+
+# Exact verified hostname only. Empty disables live availability checks.
+MONITOR_HOST=

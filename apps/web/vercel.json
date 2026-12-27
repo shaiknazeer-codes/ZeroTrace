@@ -1,0 +1,4 @@
+{
+  "framework": "nextjs",
+  "env": { "ZT_TOUR_ONLY": "true" }
+}

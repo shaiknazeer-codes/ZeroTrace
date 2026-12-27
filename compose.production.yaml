@@ -1,0 +1,149 @@
+name: zerotrace-release
+x-locked: &locked
+  read_only: true
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=64m,mode=1777"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  pids_limit: 160
+  mem_limit: 512m
+  restart: unless-stopped
+  logging:
+    options: {max-size: "10m", max-file: "3"}
+x-backend: &backend
+  <<: *locked
+  image: zerotrace-api:release
+  pull_policy: never
+  networks: [data]
+  secrets: [app_password, redis_password]
+  environment: &runtime
+    ZT_PRODUCTION: "true"
+    APP_PASSWORD_FILE: /run/secrets/app_password
+    REDIS_PASSWORD_FILE: /run/secrets/redis_password
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    redis: {condition: service_healthy}
+services:
+  db:
+    image: postgres:17-alpine
+    networks: [data]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zerotrace
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    secrets: [postgres_password,app_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/bootstrap.sql:/docker-entrypoint-initdb.d/bootstrap.sql:ro
+    healthcheck:
+      test: ["CMD","pg_isready","-h","localhost","-U","postgres","-d","zerotrace"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  redis:
+    <<: *locked
+    image: redis:7-alpine
+    user: redis
+    networks: [data]
+    secrets: [redis_password]
+    volumes: ["./deploy/redis.sh:/etc/zt-redis.sh:ro"]
+    entrypoint: ["sh","/etc/zt-redis.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  migrate:
+    <<: *locked
+    restart: "no"
+    image: zerotrace-api:release
+    build: {context: ./apps/backend, dockerfile: Dockerfile.prod}
+    networks: [data]
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      ZT_MIGRATE: "true"
+      ZT_PRODUCTION: "true"
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    command: alembic upgrade head
+  api:
+    <<: *backend
+    environment:
+      <<: *runtime
+      SUPABASE_URL: ${SUPABASE_URL:?Supabase project required}
+      SUPABASE_PUBLISHABLE_KEY_FILE: /run/secrets/supabase
+      LLM_ENABLED: ${LLM_ENABLED:-false}
+      LLM_ENDPOINT: ${LLM_ENDPOINT:-https://api.openai.com/v1/chat/completions}
+      LLM_ALLOWED_HOST: ${LLM_ALLOWED_HOST:-api.openai.com}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_API_KEY_FILE: /run/secrets/llm
+      MONITOR_HOST: ${MONITOR_HOST:-}
+      OSV_ENABLED: ${OSV_ENABLED:-false}
+    networks: [data,frontend,outbound]
+    secrets: [app_password,redis_password,supabase,llm]
+    command: uvicorn app.main:app --host 0.0.0.0 --no-access-log --no-proxy-headers --limit-concurrency 64
+    healthcheck:
+      test: ["CMD","python","-c","import httpx;httpx.get('http://127.0.0.1:8000/health/ready').raise_for_status()"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 15s
+  monitor:
+    <<: *backend
+    networks: [data, outbound]
+    environment:
+      <<: *runtime
+      MONITOR_HOST: ${MONITOR_HOST:-}
+      MONITOR_COLLECTOR: "true"
+    command: celery -A app.monitor:collector worker -Q availability --concurrency=1 -l WARNING --without-gossip --without-mingle
+    healthcheck:
+      test: ["CMD-SHELL","celery -A app.monitor:collector inspect ping -d celery@$$HOSTNAME --timeout 4 | grep -q pong"]
+      interval: 30s
+      timeout: 12s
+      retries: 4
+      start_period: 10s
+  worker:
+    <<: *backend
+    command: celery -A app.worker:queue worker -B --schedule=/tmp/zt-beat --concurrency=1 -l WARNING --without-gossip --without-mingle
+    healthcheck:
+      test: ["CMD-SHELL","celery -A app.worker:queue inspect ping -d celery@$$HOSTNAME --timeout 4 | grep -q pong"]
+      interval: 30s
+      timeout: 12s
+      retries: 4
+      start_period: 10s
+  retention:
+    <<: *backend
+    secrets: [app_password]
+    command: python -m app.retention --daily
+  web:
+    <<: *locked
+    image: zerotrace-web:release
+    build: {context: ./apps/web, dockerfile: Dockerfile.prod}
+    networks: [frontend,edge]
+    ports: ["127.0.0.1:${WEB_PORT:-3100}:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?HTTPS browser origin required}
+      SECURE_COOKIE: "true"
+      ZT_PRODUCTION: "true"
+    healthcheck:
+      test: ["CMD","node","-e","require('http').get({host:'127.0.0.1',port:3000,path:'/login',headers:{host:new URL(process.env.PUBLIC_ORIGIN).host}},r=>process.exit(r.statusCode===200?0:1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+networks:
+  frontend: {internal: true}
+  data: {internal: true}
+  outbound: {}
+  edge: {}
+volumes:
+  pgdata:
+secrets:
+  postgres_password: {file: "${ZT_SECRET_DIR:?Private secret directory required}/postgres_password"}
+  app_password: {file: "${ZT_SECRET_DIR}/app_password"}
+  redis_password: {file: "${ZT_SECRET_DIR}/redis_password"}
+  supabase: {file: "${ZT_SECRET_DIR}/supabase"}
+  llm: {file: "${ZT_SECRET_DIR}/llm"}

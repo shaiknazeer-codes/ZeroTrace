@@ -1,0 +1,77 @@
+name: zerotrace-walkthrough
+x-base: &base
+  image: zerotrace-backend:local
+  pull_policy: never
+  environment: &env
+    DATABASE_URL: postgresql+psycopg://zt_app:isolated_app@db/zerotrace
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    redis: {condition: service_started}
+services:
+  db:
+    image: postgres:17-alpine
+    tmpfs: [/var/lib/postgresql/data]
+    volumes: ["../../init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    environment:
+      POSTGRES_DB: zerotrace
+      POSTGRES_PASSWORD: isolated_admin
+      APP_PASSWORD: isolated_app
+    healthcheck:
+      test: ["CMD","pg_isready","-h","localhost","-U","postgres"]
+      interval: 2s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save ""
+  migrate:
+    image: zerotrace-backend:local
+    pull_policy: never
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:isolated_admin@db/zerotrace
+    command: alembic upgrade head
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *base
+    environment:
+      <<: *env
+      SUPABASE_URL: https://local-fixture.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+      LLM_ENABLED: "true"
+      LLM_ENDPOINT: https://model.invalid/chat
+      LLM_ALLOWED_HOST: model.invalid
+      LLM_MODEL: mock
+      LLM_API_KEY: mock
+      OSV_ENABLED: "true"
+      MONITOR_HOST: site.fixture.org
+    volumes: ["./fixture.py:/srv/fixture.py:ro"]
+    command: uvicorn fixture:app --host 0.0.0.0 --no-access-log
+    healthcheck:
+      test: ["CMD","python","-c","import httpx;httpx.get('http://127.0.0.1:8000/health/ready').raise_for_status()"]
+      interval: 3s
+      retries: 20
+  monitor:
+    <<: *base
+    environment:
+      <<: *env
+      MONITOR_HOST: site.fixture.org
+      MONITOR_COLLECTOR: "true"
+    volumes: ["./monitor_fixture.py:/srv/monitor_fixture.py:ro"]
+    command: celery -A monitor_fixture:collector worker -Q availability --concurrency=1
+  worker:
+    <<: *base
+    command: celery -A app.worker:queue worker -B --schedule=/tmp/zt-beat --concurrency=1
+  web:
+    image: zerotrace-web:latest
+    pull_policy: never
+    ports: ["127.0.0.1:3417:3000"]
+    networks: [default,front]
+    environment:
+      PUBLIC_ORIGIN: http://127.0.0.1:3417
+    depends_on:
+      api: {condition: service_healthy}
+networks:
+  default:
+    internal: true
+  front: {}

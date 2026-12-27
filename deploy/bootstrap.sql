@@ -1,0 +1,4 @@
+\set ON_ERROR_STOP on
+\set app_password `cat /run/secrets/app_password`
+CREATE ROLE zt_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'app_password';
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;

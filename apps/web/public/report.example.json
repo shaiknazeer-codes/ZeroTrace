@@ -1,0 +1,12 @@
+{
+  "format": "zerotrace-1",
+  "hostname": "app.example.com",
+  "findings": [
+    {
+      "id": "CFG-1",
+      "title": "Policy missing",
+      "severity": "low",
+      "occurrences": 1
+    }
+  ]
+}

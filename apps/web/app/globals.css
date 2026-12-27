@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "./design.css";
+.control {
+  @apply rounded-xl border border-white/15 bg-slate-900 px-3 py-3 text-sm text-slate-100;
+}
+button, select, summary { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
+:focus-visible { outline: 2px solid #5eead4; outline-offset: 3px; }
+.field {
+  @apply mt-2 block w-full rounded-xl border border-white/20 bg-black/20 p-3 focus:outline-teal-300;
+}
