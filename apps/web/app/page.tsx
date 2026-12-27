@@ -1,4 +1,5 @@
 import Theme from "./theme";
+import {tourOnly} from "./hosting";
 import {ArrowDown,ArrowUpRight,ArrowRight,ScanLine,Files,Globe2} from "lucide-react";
 import Tour from "./tour";
 import Brand from "./brand";
@@ -10,7 +11,7 @@ const steps=[
   [Files,"Track what changes","Compare assessments, update remediation status and download a PDF or JSON report with evidence and recommendations."]
 ] as const;
 export default function Home(){
-  const demo = process.env.VERCEL === "1" || process.env.ZT_TOUR_ONLY === "true";
+  const demo = tourOnly();
   return <main className="public home">
     <header className="mast wrap"><Brand/>
       <nav><a href="#workflow">How it works</a><a href="#tour">Watch tour</a><a href="#questions">FAQ</a></nav>

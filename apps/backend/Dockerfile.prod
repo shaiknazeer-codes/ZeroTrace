@@ -14,4 +14,7 @@ RUN pip install --no-index --no-cache-dir -r requirements.lock && pip uninstall 
 COPY alembic.ini .
 COPY migrations migrations
 COPY app app
+COPY railway-start.sh .
+RUN groupadd --gid 10001 zerotrace && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin zerotrace
 USER 10001:10001
+CMD ["sh","railway-start.sh"]

@@ -1,12 +1,17 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import {tourOnly} from "./hosting";
 
 export const cookieName = process.env.SECURE_COOKIE === "true" ? "__Host-zt" : "zt";
 
 export async function api(path: string, init?: RequestInit) {
-  if(process.env.VERCEL === "1" || process.env.ZT_TOUR_ONLY === "true") return null;
-  return fetch("http://api:8000/api/" + path, {
-    ...init, cache: "no-store", redirect:"error", signal: AbortSignal.timeout(20000)
+  if(tourOnly()) return null;
+  const hosted = process.env.VERCEL === "1";
+  const origin = hosted ? process.env.ZT_API_ORIGIN?.trim() : "http://api:8000";
+  const headers = new Headers(init?.headers);
+  if(hosted) headers.set("X-ZT-Gateway",process.env.ZT_GATEWAY!.trim());
+  return fetch(origin + "/api/" + path, {
+    ...init, headers, cache: "no-store", redirect:"error", signal: AbortSignal.timeout(20000)
   }).catch(() => null);
 }
 

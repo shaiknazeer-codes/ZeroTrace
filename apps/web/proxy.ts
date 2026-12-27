@@ -1,8 +1,9 @@
 import {NextRequest, NextResponse} from "next/server";
+import {tourOnly} from "./app/hosting";
 
 // Browsers post only to Next.js. FastAPI receives bearer credentials server-to-server.
 export function proxy(request: NextRequest) {
-  const demo = process.env.VERCEL === "1" || process.env.ZT_TOUR_ONLY === "true";
+  const demo = tourOnly();
   if(demo){
     if(!["GET","HEAD"].includes(request.method)) return new NextResponse(null,{status:405});
     if(!["/","/tour-poster.jpg","/zerotrace-tour.mp4","/tour.vtt","/favicon.ico"].includes(request.nextUrl.pathname))

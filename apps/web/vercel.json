@@ -1,4 +1,8 @@
 {
   "framework": "nextjs",
-  "env": { "ZT_TOUR_ONLY": "true" }
+  "env": {
+    "ZT_PRODUCTION": "true",
+    "SECURE_COOKIE": "true",
+    "PUBLIC_ORIGIN": "https://zerotrace-liart.vercel.app"
+  }
 }

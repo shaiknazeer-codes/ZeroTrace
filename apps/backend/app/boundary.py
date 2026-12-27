@@ -1,6 +1,8 @@
 """Bound request bodies before FastAPI parses JSON, including chunked requests."""
 import asyncio
 import json
+import hmac
+from app import config
 
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
@@ -23,6 +25,12 @@ class RequestBoundary:
             await response(scope,receive,send)
 
         headers = Headers(scope=scope)
+        if config.RAILWAY and scope["path"] not in ("/health/live", "/health/ready"):
+            keys = headers.getlist("x-zt-gateway")
+            if len(keys) != 1 or not hmac.compare_digest(
+                keys[0].encode(), config.password("ZT_GATEWAY").encode()
+            ):
+                return await deny(403)
         if len(headers.getlist("authorization")) > 1:
             return await deny(400)
         if scope["method"] in ("HEAD","GET"):

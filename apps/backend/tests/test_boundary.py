@@ -8,6 +8,18 @@ from fastapi import HTTPException
 client = TestClient(app)
 
 
+def test_hosted_gateway(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "RAILWAY", True)
+    key = "a"*64
+    monkeypatch.setenv("ZT_GATEWAY", key)
+    assert client.get("/health/live").status_code == 200
+    assert client.get("/api/me").status_code == 403
+    assert client.get("/api/me", headers={"x-zt-gateway":"wrong"}).status_code == 403
+    assert client.get("/api/me", headers=[("x-zt-gateway",key)]*2).status_code == 403
+    assert client.get("/api/me", headers={"x-zt-gateway":key}).status_code == 401
+
+
 @pytest.mark.parametrize("headers", [{"Origin":"https://fixture.invalid"},{"Cookie":"zt=x"},
                                     {"Sec-Fetch-Site":"cross-site"}])
 def test_browser_api_denied(headers):

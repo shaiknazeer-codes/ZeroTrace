@@ -1,5 +1,31 @@
 # Single-host release runbook
 
+## Hosted trial alternative
+
+The hosted setup uses Vercel (`apps/web`), Neon PostgreSQL 17, and three Railway services.
+Deploy `deploy/railway-cache` as private `cache`. Deploy `apps/backend` as `api` and
+`worker` using `RAILWAY_DOCKERFILE_PATH=Dockerfile.prod` and `ZT_PRODUCTION=true`.
+Only the API receives a Railway HTTPS domain. Use a random 64-character lowercase hex
+`REDIS_PASSWORD` across all three. Set `ZT_DB_HOST` to the direct Neon hostname and a
+separate hex `APP_PASSWORD` on API and worker. Run `deploy/neon-init.py` in a release
+image with the direct owner URI and app password on separate lines of private stdin.
+The owner credential must never be installed on a service. Verify database backups and
+restore before accepting sensitive data.
+
+Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and an independent random hex
+`ZT_GATEWAY` on the API. Store the same gateway value as a sensitive production
+variable in Vercel along with `ZT_API_ORIGIN` (HTTPS Railway origin without trailing slash).
+Set the canonical host in vercel.json and configure the Supabase Site URL and redirect
+allowlist for its login page. Enable `ZT_ENABLE_ACCOUNTS=true` only in production after
+checking readiness. Remove that flag and redeploy to return to tour mode.
+
+The trial excludes live monitoring, AI and OSV. Redis is ephemeral. Restarting it
+can invalidate sessions, queued jobs, rate counters and recurring reviews. Celery Beat
+runs in the single worker and schedules daily cleanup. Sleep or exhausted credits can
+delay jobs and retention. Check usage and test confirmation emails before wider use.
+
+## Docker Compose deployment
+
 Use a private Linux host with current Docker Engine, BuildKit, Compose v2, enough memory for the builds, monitored free space, an encrypted filesystem and a tested backup restore path. All commands below are for the repository root. No hosted deployment or DNS change is part of this release.
 
 ## Prepare a private environment
