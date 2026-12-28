@@ -4,6 +4,22 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { api,cookieName } from "../session";
 
+type Note={text:string;refs:string[]};
+export type Answer={explanation:Note;remediation:Note[];hypotheses:Note[]};
+export async function ask(record:string,question:string,slot:number,consent:boolean):Promise<Answer|string>{
+  if(!/^[a-f0-9-]{36}$/.test(record)||consent!==true)return "Choose a record and approve the request.";
+  const token=(await cookies()).get(cookieName)?.value;
+  if(!token)return "Sign in again.";
+  const response=await api("scans/"+record+"/insights",{
+    method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:JSON.stringify({kind:slot?"explanation":"summary",slot,question,consent})
+  });
+  if(response?.ok)return (await response.json()).result;
+  if(response?.status===429)return "Review limit reached. Try again later.";
+  if(response && [401,403,404].includes(response.status))return "Check your session and target authorization.";
+  return "Copilot could not answer. Check provider availability and quota.";
+}
+
 async function send(path:string,body:BodyInit) {
   const token=(await cookies()).get(cookieName)?.value;
   if (!token) return "Sign in again.";

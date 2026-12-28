@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
-from app import auth, scans, targets, packages
+from app import auth, scans, targets, packages, weaknesses
 
 router = APIRouter(prefix="/api")
 MAX_BYTES = 256 * 1024
@@ -25,6 +25,7 @@ class Strict(BaseModel):
 
 
 class Finding(Strict):
+    cwe: Literal["CWE-89", "CWE-79"] | None = None
     id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,47}$")
     title: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 .,()_-]{0,119}$")
     severity: Literal["critical", "high", "medium", "low", "info"]
@@ -90,8 +91,11 @@ def parse(raw, hostname):
                 raise ValueError
             version = report.format
             for f in report.findings:
+                weaknesses.classify(f.title, f.cwe)
                 checks.append(dict(rule=f.id, label=f.title, severity=f.severity,
                                    outcome="observed", evidence=f"Reported occurrences: {f.occurrences}"))
+                if f.cwe:
+                    checks[-1]["cwe"] = f.cwe
         if len({r["rule"] for r in checks}) != len(checks) or any(
                 SECRET.search(r["rule"]) or SECRET.search(r["label"]) for r in checks):
             raise ValueError

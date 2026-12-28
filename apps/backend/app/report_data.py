@@ -6,7 +6,7 @@ from datetime import timezone
 from fastapi import HTTPException
 from sqlalchemy import text
 
-from app import advisories, report_guidance
+from app import advisories, report_guidance, weaknesses
 from app.imports import SECRET
 
 SEVERITIES = ("critical", "high", "medium", "low", "info")
@@ -44,6 +44,7 @@ def additions(conn, scan):
 
 
 def snapshot(row, extras, report_id, generated):
+    row = weaknesses.describe(row)
     source = row["source"]
     inventory = row["ruleset"].startswith("cyclonedx-")
     if not 1 <= len(row["checks"]) <= 200:
@@ -57,7 +58,12 @@ def snapshot(row, extras, report_id, generated):
                 "outcome":check["outcome"], "evidence":clean(check["evidence"])}
         if check["outcome"] == "observed":
             item["remediation_status"] = row["remediation"].get(rule,"open")
-            item.update(report_guidance.explain(source, rule, item["label"]))
+            category = check.get("category") if source == "import" else None
+            if category:
+                item["category"] = category
+                item.update(report_guidance.imported_weakness(category))
+            else:
+                item.update(report_guidance.explain(source, rule, item["label"]))
             item["recommendation"] = " ".join(item["fix_steps"])
             findings[check["severity"]].append(item)
         else:

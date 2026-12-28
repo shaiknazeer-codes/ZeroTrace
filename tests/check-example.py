@@ -15,6 +15,6 @@ for name in subprocess.check_output(["git","ls-files","--cached","--others","--e
         continue
     if (Path(name).name.startswith(".env") and name!=".env.example") or name.startswith(".secrets/"):
         raise SystemExit("Unexpected private file in repository")
-    if re.search(rb"sk-(?:proj-)?[A-Za-z0-9_-]{35,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|sb_secret_[a-zA-Z0-9_-]{20,}",Path(name).read_bytes()):
+    if re.search(rb"sk-(?:proj-)?[A-Za-z0-9_-]{35,}|(?:AIza|AQ\.)[A-Za-z0-9_-]{30,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|sb_secret_[a-zA-Z0-9_-]{20,}",Path(name).read_bytes()):
         raise SystemExit(f"Possible credential in {name}. Remove and rotate it.")
 print("Example and repository credential checks passed")

@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 
-from app import auth, declarations, review, targets
+from app import auth, declarations, review, targets, weaknesses
 from app.worker import queue
 
 router = APIRouter(prefix="/api")
@@ -29,7 +29,7 @@ def get(conn, scan):
     row = conn.execute(text(SELECT + "WHERE a.id=:id"), {"id": scan}).mappings().first()
     if not row:
         raise HTTPException(404, "Assessment unavailable")
-    return row
+    return weaknesses.describe(row)
 
 
 def stop(conn, scan, status, reason):
@@ -151,7 +151,8 @@ def history(user=Depends(auth.current)):
     with auth.engine.begin() as conn:
         auth.scope(conn, user[0])
         expire(conn)
-        return conn.execute(text(SELECT + "ORDER BY a.created_at DESC LIMIT 50")).mappings().all()
+        rows = conn.execute(text(SELECT + "ORDER BY a.created_at DESC LIMIT 50")).mappings()
+        return [weaknesses.describe(row) for row in rows]
 
 
 @router.get("/scans/{scan}")

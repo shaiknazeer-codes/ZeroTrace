@@ -18,9 +18,15 @@ class Request(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     kind: Literal["summary","explanation","dependencies"]
     slot: int = Field(default=0, ge=0, le=200)
+    question: Literal["priority","impact","fix","verify"] | None = None
+    consent: bool = False
 
 
 def authorize(conn, actor, scan, request):
+    if request.question:
+        expected = "summary" if request.question == "priority" else "explanation"
+        if not request.consent or request.kind != expected:
+            raise HTTPException(422, "Choose a question and confirm consent")
     tenant = auth.scope(conn, actor)
     row = scans.get(conn, scan)
     if row["status"] not in ("completed","partial") or not row["checks"]:
@@ -63,7 +69,7 @@ def generate(scan: UUID, request: Request, user=Depends(auth.current)):
             provider, revision = "OSV", advisories.REVISION
             result = advisories.query(row["checks"])
         else:
-            provider, result = assistant.explain(row,request.slot)
+            provider, result = assistant.explain(row, request.slot, request.question)
             revision = assistant.REVISION
     except HTTPException:
         raise
@@ -81,6 +87,9 @@ def generate(scan: UUID, request: Request, user=Depends(auth.current)):
 
     with auth.engine.begin() as conn:
         authorize(conn,actor,scan,request)
+        if request.question:
+            # A conversational answer must not replace the saved report guidance.
+            return {"provider":provider, "question":request.question, "result":result}
         return conn.execute(text("""
             INSERT INTO enrichments(tenant_id,assessment_id,actor,kind,slot,provider,revision,result)
             VALUES(:tenant,:scan,:actor,:kind,:slot,:provider,:revision,CAST(:result AS jsonb))

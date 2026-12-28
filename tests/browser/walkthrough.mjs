@@ -73,7 +73,7 @@ try {
     await visible("Imported. Open History");
   }
   await visit("/dashboard");
-  await visible("HSTS missing");
+  await p.locator("summary").getByText("HSTS missing",{exact:true}).waitFor();
   assert.equal(await p.locator("html").getAttribute("data-theme"),"light");
   await p.screenshot({path:"artifacts/overview-light.png",fullPage:true});
   await theme.click();
@@ -91,6 +91,16 @@ try {
   await visible("Review this sample policy");
   assert(!(await p.locator("body").innerText()).includes("hidden-private-value"));
   console.log("Both imports, mocked AI, quota warning, saved guidance and OSV passed");
+  await visit("/dashboard");
+  await p.getByText("Ask security copilot").click();
+  const ask=button("What should I address first?");
+  assert(await ask.isDisabled());
+  await p.locator(".pulse-card input[type=checkbox]").check();
+  await ask.click();
+  await visible("Review this sample policy");
+  await button("Clear conversation").click();
+  assert.equal(await p.locator(".pulse-turn").count(),0);
+  console.log("Copilot consent, cited answer and conversation clearing passed");
   await visit("/dashboard/reviews");
   await button("Review now").click();
   await visible("Review saved.");
@@ -139,6 +149,23 @@ try {
   await p.setViewportSize({width:390,height:844});
   await p.screenshot({path:"artifacts/reports-mobile.png",fullPage:true});
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  await visit("/dashboard");
+  await p.getByText("Import a security report",{exact:false}).click();
+  const example=await (await context.request.get("/report.example.json")).json();
+  await p.locator('input[type=file]').setInputFiles({name:"sample.json",mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({...example,hostname}))});
+  await button("Import JSON").click();
+  await visible("Imported. Open History");
+  await visit("/dashboard");
+  for(const [code,title] of [["CWE-89","SQL injection"],["CWE-79","Reflected XSS"]]){
+    await p.getByLabel("Weakness category").selectOption(code);
+    const finding=p.locator("summary").filter({hasText:title});
+    await finding.click();
+    await visible("CWE supplied by the importer");
+    assert.equal(await p.locator("summary").filter({hasText:/CWE-(89|79)/}).count(),1);
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  }
+  console.log("Mobile SQL injection and XSS import filters passed");
   await visit("/dashboard/targets");
   await button("Revoke authorization").click();
   await button("Grant authorization").waitFor();

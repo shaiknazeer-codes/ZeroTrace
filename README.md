@@ -4,7 +4,19 @@ ZeroTrace helps website owners review existing security evidence, track remediat
 
 [Local start](#start-in-powershell) · [Deployment and recovery](deploy/README.md) · [Release checklist](RELEASE.md) · [Screenshots and verification](#browser-walkthrough)
 
+## Health, timeline and guided AI
+
+Visit /demo without signing in. Its eight dated examples, guidance and status edits live in the browser. Choose a bar, try changing a status, then use Print or save PDF for a copy. Refreshing resets the example. The demo does not use customer records, call a model or change the database.
+
+On Overview, select a completed or partial record. For a nine-check owner or synthetic assessment, the health score is 100 times the number of passes divided by nine, rounded to the nearest integer. Unknowns contribute zero. Fewer than six conclusive answers leave the score blank. The measure gives all controls equal weight and cannot certify a site's security. Imported reports show finding counts instead. The timeline shows up to eight comparable records at a time from the latest 50, grouped by target, source and rule version. Dates reflect assessment creation in UTC. Status edits do not rewrite results.
+
+Open Ask security copilot below the timeline and select a finding or the whole-record priority question. The server accepts only predefined questions, requires consent and rechecks membership and the original grant. The model receives the same restricted evidence fields as AI Insights. Answers are temporary, include expandable citations, and never replace report guidance. Changing records clears the conversation. Hosted Gemini requests count toward provider quotas. Free-tier data may be used for product improvement.
+
 ## Reading a report
+
+For imported SQL injection and cross-site scripting (XSS), download the [example report](apps/web/public/report.example.json). Replace its hostname and sample rows with your own assessment data. Upload it from Overview for the exact authorized target. Use **Weakness category** to filter the results, then expand a finding to see its source and defensive guidance.
+
+Use `"cwe": "CWE-89"` for SQL injection or `"cwe": "CWE-79"` for XSS. Exact titles such as SQL injection, SQLi, Stored XSS, Reflected XSS and DOM-based XSS also work on historical imports. A conflicting recognized title and CWE rejects the whole upload. The classification describes an imported claim, preserves the reported severity and never initiates a website test. Generate a new report for updated guidance. Prior snapshots remain unchanged.
 
 New reports include a plain-language executive summary. The first open or in-progress finding in severity order is expanded in the preview. Each finding includes the original evidence and status, an explanation of the issue, possible impact, numbered remediation steps and a way to verify the change. Existing snapshots remain unchanged. Create a fresh report from the same assessment for the new layout.
 
@@ -149,8 +161,17 @@ Keep the existing root .env and add the settings from .env.example. Do not commi
 | LLM_ENABLED | false. Set to true to permit user-requested AI reviews. |
 | LLM_ENDPOINT | https://api.openai.com/v1/chat/completions. Use an operator-controlled HTTPS endpoint compatible with Chat Completions, strict JSON Schema, store=false and max_completion_tokens. |
 | LLM_MODEL | gpt-4o-mini. Select a model supporting [structured outputs](https://platform.openai.com/docs/guides/structured-outputs). |
-| LLM_API_KEY | Empty. Required for AI. Use a restricted project key in .env or supply it through the deployment environment. |
+| LLM_API_KEY | Server-side key for the OpenAI endpoint. Keep it out of templates. |
+| GEMINI_API_KEY | Server-side Google key for the Gemini endpoint. Keep it in the ignored .env or a private API service variable. |
 | OSV_ENABLED | false. Set to true to allow user-initiated queries to api.osv.dev. No LLM key is needed. |
+
+For Gemini in local Compose or on Railway, set `LLM_ENABLED=true`,
+`LLM_ALLOWED_HOST=generativelanguage.googleapis.com`,
+`LLM_ENDPOINT=https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`
+and `LLM_MODEL=gemini-3.1-flash-lite`. This endpoint uses only `GEMINI_API_KEY`.
+The adapter inlines the response schema and uses Google's token parameter.
+For free-only operation keep billing disabled in Google AI Studio. Google may use
+free-tier inputs and outputs for product improvement. Do not submit sensitive data.
 
 Run docker compose build migrate
 docker compose build web
@@ -192,7 +213,7 @@ Limits are 256 KiB uncompressed, 1–200 entries, unique keys and 20 parsing att
 
 | Format | Supported fields |
 | --- | --- |
-| zerotrace-1 | Exact format and hostname, plus findings with a unique id (up to 48 characters), short plain ASCII title, severity (critical, high, medium, low or info), optional positive integer occurrences and optional evidence text which is discarded. Other fields are rejected. |
+| zerotrace-1 | Exact format and hostname, plus findings with a unique id (up to 48 characters), short plain ASCII title, severity (critical, high, medium, low or info), optional cwe (CWE-89 or CWE-79), optional positive integer occurrences and optional evidence text which is discarded. Other fields are rejected. |
 | CycloneDX JSON 1.5 or 1.6 | Flat inventory profile with bomFormat CycloneDX, specVersion, positive integer version and components. Each component needs type, name and version with optional group. Supported types are library, application, framework, container, operating-system, firmware and platform. Nested components are rejected. Additional SBOM metadata is ignored. |
 
 This is a restricted [CycloneDX](https://cyclonedx.org/docs/1.6/json/) projection. It does not validate every optional field, process dependency graphs or infer vulnerabilities. SBOM target association is supplied by the uploading member. Uploads have no assessment coverage percentage. The schema refuses a downgrade to revision 005 while imported records exist.

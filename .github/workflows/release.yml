@@ -33,6 +33,7 @@ jobs:
           COMPOSE_PROJECT_NAME: zerotrace-walkthrough
         run: |
           npm ci --prefix tests/browser --ignore-scripts --no-audit
+          node tests/browser/demo-test.mjs
           docker compose -f tests/browser/compose.yaml up -d --wait --wait-timeout 120
           node tests/browser/walkthrough.mjs
           docker compose -f tests/browser/compose.yaml stop

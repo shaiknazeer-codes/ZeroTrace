@@ -1,6 +1,6 @@
 import Theme from "./theme";
 import {tourOnly} from "./hosting";
-import {ArrowDown,ArrowUpRight,ArrowRight,ScanLine,Files,Globe2} from "lucide-react";
+import {ArrowUpRight,ArrowRight,ScanLine,Files,Globe2} from "lucide-react";
 import Tour from "./tour";
 import Brand from "./brand";
 import Sculpture from "./sculpture";
@@ -24,7 +24,7 @@ export default function Home(){
         <p className="lead intro-line">Bring security findings, evidence and fixes together in one workspace for the websites you own.</p>
         <div className="actions intro-line">
           <a className="pill blue" href={demo?"#tour":"/login?mode=register"}>{demo?"Watch demo":"Get started"} <ArrowRight size={19}/></a>
-          <a href="#workflow">How it works <ArrowDown size={17}/></a>
+          <a href="/demo">Explore demo <ArrowUpRight size={17}/></a>
         </div>
       </div>
       <div className="art"><Sculpture/></div>

@@ -103,6 +103,23 @@ def explain(source, rule, label):
         "Repeat the original check under the same conditions. Record the result and confirm normal use still works.")
 
 
+def imported_weakness(category):
+    title = category["name"] + " (" + category["cwe"] + ")"
+    basis = "the supplied CWE" if category["basis"] == "declared" else "the imported title"
+    prefix = f"Classification based on {basis}. ZeroTrace has not verified this claim. "
+    if category["cwe"] == "CWE-89":
+        return guide(title, prefix + "The report suggests that user input could change a database query.",
+                     "An affected query could expose or change records beyond the user's permissions.",
+                     "Confirm the affected code path in the source report. Bind values as query parameters instead of joining strings.",
+                     "Allow only predefined column names and sort directions. Limit database permissions to the required operations.",
+                     "In staging, test normal values and names with apostrophes. Check that the query structure stays fixed and only authorized rows are returned.")
+    return guide(title, prefix + "The report suggests the browser could interpret untrusted text as executable content.",
+                 "Page content could change or actions could run with a visitor's permissions.",
+                 "Review the affected rendering context. Use framework escaping or textContent for plain text.",
+                 "Sanitize required rich HTML with a maintained allowlist sanitizer. Use a content security policy as an extra safeguard.",
+                 "In staging, render ordinary text containing angle brackets and quotes. Check that it stays text and that approved formatting still works.")
+
+
 ADVISORY_ACTIONS = {
     "confirmed": "The package version matches an advisory. Confirm it is deployed, review the listed fixes and test a supported update. Rebuild the inventory to check the installed version.",
     "uncertain": "The match needs confirmation. Compare the deployed package name, ecosystem and version with the affected versions in the advisory before changing it.",

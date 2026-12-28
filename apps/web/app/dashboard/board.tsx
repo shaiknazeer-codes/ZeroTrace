@@ -5,6 +5,7 @@ import {compare,compatible,findings,levels,origins,states,status,type Run,type C
 import {remediate,upload} from "./updates";
 import Origin from "./origin";
 import Refresh from "./refresh";
+import Health from "./health";
 
 type Target={id:string;hostname:string};
 const panel="rounded-2xl border border-white/10 bg-slate-950/35 p-5 sm:p-6";
@@ -12,7 +13,7 @@ const colors=["var(--severity-0)","var(--severity-1)","var(--severity-2)","var(-
 const tabs=["Findings","History","Compare","Inventory"];
 const date=(r:Run)=>new Date(r.created_at).toISOString().slice(0,19).replace("T"," ")+" UTC";
 const name=(r:Run)=>date(r)+" · "+r.hostname+" · "+r.ruleset+" · "+r.id.slice(0,6);
-const summary=(c?:Check)=>c ? [c.outcome,c.severity,c.evidence].filter(Boolean).join(" · ") : "Not recorded";
+const summary=(c?:Check)=>c ? [c.category?.cwe,c.category?.name,c.category?.basis,c.outcome,c.severity,c.evidence].filter(Boolean).join(" · ") : "Not recorded";
 
 function ImportForm({targets}:{targets:Target[]}) {
   const [message,setMessage]=useState("");
@@ -20,6 +21,7 @@ function ImportForm({targets}:{targets:Target[]}) {
   return <details className={panel}>
     <summary className="cursor-pointer font-medium text-teal-200">Import a security report or dependency inventory</summary>
     <p className="my-4 text-sm text-slate-300">ZeroTrace v1 or flat CycloneDX 1.5 / 1.6 JSON · 256 KiB · 200 entries maximum. Remove secrets before uploading. Files are processed locally.</p>
+    <p className="mb-3 text-sm text-slate-300">For SQL injection or XSS, include CWE-89 or CWE-79 in the optional cwe field. Replace the examples with your own reported findings.</p>
     <div className="mb-4 flex flex-wrap gap-5 text-sm text-teal-300">
       <a href="/report.example.json" download>Download report template ↓</a>
       <a href="/inventory.example.json" download>Download inventory template ↓</a>
@@ -69,6 +71,7 @@ function Finding({run,c}:{run:Run;c:Check}) {
     <summary className="cursor-pointer">
       <span className="mr-3 inline-block min-w-16 text-sm font-medium capitalize" style={{color:colors[levels.indexOf(c.severity||"")]}}>{c.severity}</span>
       <span className="break-words font-medium">{c.label}</span>
+      {c.category && <span className="ml-2 inline-block rounded-md border border-teal-300/35 px-2 py-1 text-xs text-teal-200">{c.category.cwe}</span>}
       <span className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-300">
         <Origin source={run.source}/><span className="break-all">{run.hostname}</span>{date(run)}
         <span className="ml-auto rounded-full border border-white/20 px-3 py-1">{states[current as keyof typeof states]}</span>
@@ -76,6 +79,13 @@ function Finding({run,c}:{run:Run;c:Check}) {
     </summary>
     <div className="mt-4 rounded-xl bg-black/25 p-4">
       <p className="break-words text-sm">{c.rule} · {c.evidence}</p>
+      {c.category && <div className="my-4 border-l-2 border-teal-400/60 pl-4 text-sm leading-6">
+        <h3 className="font-semibold">{c.category.name}</h3>
+        <p className="text-slate-300">{c.category.basis==="declared"?"CWE supplied by the importer":"Matched by report title"}. ZeroTrace has not independently verified this finding.</p>
+        <p className="mt-2">{c.category.cwe==="CWE-89"
+          ?"Confirm the query in the original report. Bind input as parameters and check that database access stays within user permissions."
+          :"Check where the reported text is rendered. Use framework escaping or textContent. Sanitize rich HTML and confirm plain text stays inert."}</p>
+      </div>}
       <Provenance run={run}/>
       <label className="mt-4 flex flex-wrap items-center gap-3 text-sm">Remediation
         <select className="control" disabled={pending} value={current} onChange={e=>{
@@ -122,12 +132,13 @@ export default function Board({runs,targets}:{runs:Run[];targets:Target[]}) {
   const [source,setSource]=useState("");
   const [host,setHost]=useState("");
   const [severity,setSeverity]=useState("");
+  const [cwe,setCwe]=useState("");
   const [workflow,setWorkflow]=useState("");
   const [query,setQuery]=useState("");
   const [limit,setLimit]=useState(25);
   const scope=runs.filter(r=>(!source||r.source===source)&&(!host||r.hostname===host));
   const all=findings(scope);
-  const shown=findings(scope,severity,workflow,query);
+  const shown=findings(scope,severity,workflow,query,cwe);
   const inventory=scope.filter(r=>r.ruleset.startsWith("cyclonedx-"));
   const open=all.filter(({run,c})=>["open","in_progress"].includes(status(run,c))).length;
   const counts=levels.map(l=>all.filter(({c})=>c.severity===l).length);
@@ -144,6 +155,7 @@ export default function Board({runs,targets}:{runs:Run[];targets:Target[]}) {
       <a href="/dashboard/assessments" className="text-sm text-teal-200">New owner report or simulation →</a>
     </div>
     <p className="text-sm text-slate-300">Latest 50 workspace records · Counts include repeated observations. No evidence is independently verified by a live assessment.</p>
+    <Health key={host+"/"+source} runs={scope}/>
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="grid grid-cols-2 gap-3">
         {[[scope.length,"Records"],[all.length,"Findings"],[open,"Open or in progress"],[inventory.reduce((n,r)=>n+r.checks.length,0),"Inventory entries"]].map(([n,label])=>
@@ -166,7 +178,12 @@ export default function Board({runs,targets}:{runs:Run[];targets:Target[]}) {
       </div>
       {tab==="Findings" && <>
         <div className="mb-4 flex flex-wrap gap-2">
-          <input className="control min-w-0 flex-1 basis-48" aria-label="Search findings" placeholder="Search rule, title or host" value={query} onChange={e=>setQuery(e.target.value)}/>
+          <input className="control min-w-0 flex-1 basis-48" aria-label="Search findings" placeholder="Search title, CWE or host" value={query} onChange={e=>setQuery(e.target.value)}/>
+          <select className="control max-w-full" aria-label="Weakness category" value={cwe} onChange={e=>setCwe(e.target.value)}>
+            <option value="">All categories</option>
+            <option value="CWE-89">SQL injection · CWE-89</option>
+            <option value="CWE-79">XSS · CWE-79</option>
+          </select>
           <select className="control capitalize" aria-label="Severity" value={severity} onChange={e=>setSeverity(e.target.value)}>
             <option value="">All severities</option>{levels.map(l=><option key={l}>{l}</option>)}
           </select>

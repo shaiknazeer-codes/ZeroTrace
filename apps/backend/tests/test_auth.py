@@ -417,6 +417,25 @@ def ai_report(simulation):
     return headers, "/api/scans/"+row["id"],row
 
 
+def test_copilot(ai_report, providers):
+    headers,scan,row = ai_report
+    calls,replies = providers
+    path = scan+"/insights"
+    body = {"kind":"explanation","slot":2,"question":"fix","consent":True}
+    assert client.post(path,json=body).status_code == 401
+    assert client.post(path,json=body,headers=login("two")).status_code == 404
+    for patch in ({"question":"custom prompt"},{"consent":False},{"question":"priority"},{"slot":0}):
+        assert client.post(path,json=body|patch,headers=headers).status_code == 422
+    assert not calls
+    replies.extend([completion("E2"),completion("E1")])
+    result=client.post(path,json=body,headers=headers)
+    assert result.status_code == 201 and result.json()["question"] == "fix"
+    assert b"defensive remediation steps" in calls[0].content
+    assert row["hostname"].encode() not in calls[0].content
+    assert client.post(path,json=body,headers=headers).status_code == 503
+    assert client.get(path,headers=headers).json() == []
+
+
 def test_ai_isolated(ai_report, providers):
     import json
     headers,scan,row = ai_report
@@ -648,6 +667,40 @@ def test_advisory_report(simulation,providers):
     assert "test a supported update" in doc["advisories"][0]["next_step"]
     assert doc["advisories"][0]["status"]=="confirmed" and not sum(doc["severity_counts"].values())
     assert len(calls)==2
+
+
+def test_imported_weaknesses(simulation):
+    from app import assistant
+    headers,url,_ = simulation
+    other = login("two")
+    report = {"format":"zerotrace-1","hostname":"app.fixture.org","findings":[
+        {"id":"DB1","title":"Private lookup","severity":"high","cwe":"CWE-89","evidence":"private-value"},
+        {"id":"UI1","title":"Stored XSS","severity":"medium"}]}
+    response = client.post(url+"/imports",headers=headers,json=report)
+    assert response.status_code == 201
+    row = response.json()
+    assert row["checks"][0]["category"]["basis"] == "declared"
+    assert row["checks"][1]["category"]["basis"] == "title"
+    assert "private-value" not in response.text
+    facts = assistant.evidence(row, None)
+    assert [x["topic"] for x in facts] == ["SQL injection","Stored cross-site scripting"]
+    assert "Private lookup" not in str(facts)
+    scan = "/api/scans/"+row["id"]
+    assert client.get(scan,headers=other).status_code == 404
+    assert client.get("/api/scans",headers=headers).json()[0]["checks"] == row["checks"]
+    created = client.post(scan+"/reports",headers=headers)
+    assert created.status_code == 201, created.text
+    path = "/api/reports/"+created.json()["id"]
+    assert client.get(path,headers=other).status_code == 404
+    doc,content = report_files(headers,path)
+    for level,code in [("high","CWE-89"),("medium","CWE-79")]:
+        item = doc["findings"][level][0]
+        assert item["category"]["cwe"] == code and code in content
+        assert item["verification"] and len(item["fix_steps"]) == 2
+    assert "private-value" not in str(doc)+content
+    for bad in ["CWE-79","CWE-999"]:
+        report["findings"][0].update(title="SQL injection",cwe=bad)
+        assert client.post(url+"/imports",headers=headers,json=report).status_code == 422
 
 
 def test_report_limits_and_redaction(simulation,monkeypatch):

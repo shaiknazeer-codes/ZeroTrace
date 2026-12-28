@@ -6,7 +6,7 @@ export function proxy(request: NextRequest) {
   const demo = tourOnly();
   if(demo){
     if(!["GET","HEAD"].includes(request.method)) return new NextResponse(null,{status:405});
-    if(!["/","/tour-poster.jpg","/zerotrace-tour.mp4","/tour.vtt","/favicon.ico"].includes(request.nextUrl.pathname))
+    if(!["/","/demo","/tour-poster.jpg","/zerotrace-tour.mp4","/tour.vtt","/favicon.ico"].includes(request.nextUrl.pathname))
       return new NextResponse(null,{status:404});
   }
   const production = demo || process.env.ZT_PRODUCTION === "true";

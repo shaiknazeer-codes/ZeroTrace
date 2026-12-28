@@ -1,4 +1,5 @@
 export type Check = {rule:string; label:string; outcome:string; severity:string|null; evidence:string;
+  category?:{cwe:"CWE-89"|"CWE-79";name:string;basis:"declared"|"title"};
   package?:{name:string;ecosystem:string;version:string}|null};
 export type Run = {
   id:string; target_id:string; hostname:string; status:string; created_at:string;
@@ -9,15 +10,25 @@ export type Run = {
 export const origins = {owner:"Owner supplied",fixture:"Synthetic fixture",import:"Imported"};
 export const states = {open:"Open",in_progress:"In progress",resolved:"Resolved",accepted:"Risk accepted"};
 export const levels = ["critical","high","medium","low","info"];
+export function measure(run:Run){
+  const count=(value:string)=>run.checks.filter(c=>c.outcome===value).length;
+  const observed=count("observed"), passed=count("pass"), unknown=count("inconclusive");
+  const eligible=run.source!=="import" && ["completed","partial"].includes(run.status) &&
+    run.checks.length===9 && passed+observed>=6 && passed+observed+unknown===9;
+  return {observed,passed,unknown,score:eligible?Math.round(100*passed/9):null};
+}
 export function status(run:Run,c:Check) {
   return Object.hasOwn(run.remediation,c.rule) ? run.remediation[c.rule] : "open";
 }
-export function findings(runs:Run[],severity="",workflow="",query="") {
+export function findings(runs:Run[],severity="",workflow="",query="",cwe="") {
   const search = query.trim().toLowerCase();
   return runs.flatMap(run=>run.checks.filter(c=>
     c.outcome==="observed" && (!severity || c.severity===severity) &&
     (!workflow || status(run,c)===workflow) &&
-    [c.rule,c.label,run.hostname].join(" ").toLowerCase().includes(search)
+    (!cwe || c.category?.cwe===cwe) &&
+    [c.rule,c.label,run.hostname,c.category?.name,c.category?.cwe,
+      c.category?.cwe==="CWE-79"?"xss":c.category?.cwe==="CWE-89"?"sqli":""]
+      .join(" ").toLowerCase().includes(search)
   ).map(c=>({run,c})));
 }
 export function compatible(a:Run,b:Run) {
@@ -31,6 +42,7 @@ export function compare(before:Run,after:Run) {
   return [...new Set([...left.keys(),...right.keys()])].map(rule=>{
     const a=left.get(rule), b=right.get(rule);
     const change = !a ? "Added" : !b ? "Absent" :
+      a.category?.cwe!==b.category?.cwe || a.category?.basis!==b.category?.basis ||
       a.severity!==b.severity || a.outcome!==b.outcome || a.label!==b.label ||
       a.evidence!==b.evidence ? "Changed" : "Same";
     return {rule,a,b,change};

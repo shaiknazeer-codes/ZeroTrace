@@ -3,9 +3,17 @@
   "hostname": "app.example.com",
   "findings": [
     {
-      "id": "CFG-1",
-      "title": "Policy missing",
-      "severity": "low",
+      "id": "DB-1",
+      "title": "SQL injection",
+      "cwe": "CWE-89",
+      "severity": "high",
+      "occurrences": 1
+    },
+    {
+      "id": "UI-1",
+      "title": "Reflected XSS",
+      "cwe": "CWE-79",
+      "severity": "medium",
       "occurrences": 1
     }
   ]

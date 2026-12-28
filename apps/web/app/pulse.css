@@ -1,0 +1,32 @@
+.pulse-card{min-width:0;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:clamp(16px,3vw,28px)}
+.pulse-card h2{font-size:1.2rem;font-weight:680;letter-spacing:-.035em}
+.pulse-card p{color:var(--muted);font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.pulse-card .control{background:var(--paper);color:var(--ink);border:1px solid var(--line);padding:10px 12px;border-radius:12px;font-size:14px;max-width:100%}
+.pulse-ring{width:124px;aspect-ratio:1;position:relative;display:grid;place-content:center;text-align:center}
+.pulse-ring svg{position:absolute;inset:0;transform:rotate(-90deg);width:100%;height:100%;fill:none;stroke-width:9;stroke-linecap:round}
+.pulse-ring strong{font-size:36px;letter-spacing:-.06em;line-height:1.1;font-variant-numeric:tabular-nums}
+.pulse-label,.pulse-ring small{font:600 11px/1.6 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--link)}
+.pulse-bars{display:flex;align-items:stretch;gap:4px;margin:12px 0 5px;justify-content:space-between}
+.pulse-bars button{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;padding:4px 0;min-width:0;flex:1;max-width:52px;font-size:12px;color:var(--muted);border-radius:10px}
+.pulse-bars i{display:block;width:54%;max-width:22px;background:color-mix(in srgb,var(--blue) 38%,var(--panel));border-radius:5px 5px 1px 1px}
+.pulse-bars button:is(:hover,[aria-pressed=true]){background:var(--soft);color:var(--link)}
+.pulse-bars button[aria-pressed=true] i{background:var(--blue)}
+.pulse-chip{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;font-weight:600;font-size:14px;border-radius:12px;color:var(--link);background:var(--soft)}
+.pulse-chip:disabled{cursor:not-allowed}
+.pulse-chip:enabled:hover{box-shadow:inset 0 0 0 1px var(--link)}
+.public button.pulse-chip:hover{background:var(--soft);color:var(--link)}
+.public .pulse-bars button:hover{background:var(--soft);color:var(--link)}
+.pulse-turn{display:grid;gap:10px;background:var(--paper);padding:16px;border-radius:14px;margin-top:16px;overflow-wrap:anywhere}
+.pulse-turn details{color:var(--link)}
+.pulse-card details[open]>summary>svg:first-child:not(.lucide-sparkles){transform:rotate(90deg)}
+@media(prefers-reduced-motion:no-preference){
+ .pulse-ring circle{transition:stroke-dashoffset .45s ease}
+ .pulse-bars i{transition:height .25s ease,background .2s ease}
+ .pulse-turn{animation:pulse-enter .25s ease}
+ @keyframes pulse-enter{from{opacity:0;transform:translateY(5px)}}
+}
+@media print{
+ :root{color-scheme:light!important;print-color-adjust:exact}
+ .pulse-card{padding:12px}
+ .theme-switch{display:none!important}
+}
