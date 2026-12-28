@@ -15,6 +15,7 @@ from app.insights import router as insights
 from app.reports import router as reports
 from app.monitor import router as monitor
 from app.automation import router as automation
+from app.security import router as security
 from app.boundary import RequestBoundary
 from fastapi.exceptions import RequestValidationError
 
@@ -29,6 +30,7 @@ app.include_router(imports)
 app.include_router(targets)
 app.include_router(monitor)
 app.include_router(automation)
+app.include_router(security)
 
 
 @app.exception_handler(RequestValidationError)

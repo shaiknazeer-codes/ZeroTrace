@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from redis import RedisError
 from sqlalchemy import text
 
-from app import advisories, assistant, auth, scans, targets, outbound
+from app import report_guidance, advisories, assistant, auth, scans, targets, outbound
 
 router = APIRouter(prefix="/api/scans")
 
@@ -18,13 +18,13 @@ class Request(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     kind: Literal["summary","explanation","dependencies"]
     slot: int = Field(default=0, ge=0, le=200)
-    question: Literal["priority","impact","fix","verify"] | None = None
+    question: Literal["priority","impact","fix","verify","beginner","checklist"] | None = None
     consent: bool = False
 
 
 def authorize(conn, actor, scan, request):
     if request.question:
-        expected = "summary" if request.question == "priority" else "explanation"
+        expected = "summary" if request.question in ("priority","checklist") else "explanation"
         if not request.consent or request.kind != expected:
             raise HTTPException(422, "Choose a question and confirm consent")
     tenant = auth.scope(conn, actor)
@@ -41,7 +41,34 @@ def authorize(conn, actor, scan, request):
             raise HTTPException(422,"Select an observation")
     elif request.slot:
         raise HTTPException(422,"Unexpected selection")
+    if request.question == "checklist" and not assistant.evidence(row,0,"checklist"):
+        raise HTTPException(409,"No pending findings")
     return row
+
+
+class Draft(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    slot: int = Field(ge=1, le=200)
+
+
+@router.post("/{scan}/github-draft")
+def github_draft(scan: UUID, request: Draft, user=Depends(auth.current)):
+    with auth.engine.begin() as conn:
+        row = authorize(conn,user[0],scan,Request(kind="explanation",slot=request.slot))
+        if row["source"] not in ("owner","import"):
+            raise HTTPException(422,"Synthetic evidence cannot be exported")
+        targets.limit(f"github:user:{user[0]}",60)
+        c = row["checks"][request.slot-1]
+        label = c["label"]
+        if row["source"]=="import" and " ".join(label.lower().split()) not in report_guidance.ALIASES:
+            label = "Review reported security issue"
+        guide = (report_guidance.imported_weakness(c["category"]) if c.get("category")
+                 else report_guidance.explain(row["source"],c["rule"],label))
+        origin = "Imported report" if row["source"]=="import" else "Owner supplied"
+        return {"title":f'[Security] {guide["title"]}',
+                "body":"\n".join([f'{origin} · E{request.slot} · {c["severity"]} · Not independently verified',
+                                "",guide["issue"],guide["impact"],"","## Remediation",
+                                *["- [ ] "+s for s in guide["fix_steps"]],"","## Verification",guide["verification"]])}
 
 
 @router.get("/{scan}/insights")

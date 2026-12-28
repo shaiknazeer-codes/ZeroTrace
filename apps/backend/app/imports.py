@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
-from app import auth, scans, targets, packages, weaknesses
+from app import auth, scans, targets, packages, weaknesses, security
 
 router = APIRouter(prefix="/api")
 MAX_BYTES = 256 * 1024
@@ -25,6 +25,7 @@ class Strict(BaseModel):
 
 
 class Finding(Strict):
+    owasp: str | None = Field(default=None,pattern=r"^A(0[1-9]|10)$")
     cwe: Literal["CWE-89", "CWE-79"] | None = None
     id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,47}$")
     title: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 .,()_-]{0,119}$")
@@ -96,6 +97,10 @@ def parse(raw, hostname):
                                    outcome="observed", evidence=f"Reported occurrences: {f.occurrences}"))
                 if f.cwe:
                     checks[-1]["cwe"] = f.cwe
+                if f.owasp:
+                    checks[-1]["owasp"] = f.owasp
+                    if security.mapped("import",checks[-1])[0] != f.owasp:
+                        raise ValueError("Conflicting OWASP category")
         if len({r["rule"] for r in checks}) != len(checks) or any(
                 SECRET.search(r["rule"]) or SECRET.search(r["label"]) for r in checks):
             raise ValueError

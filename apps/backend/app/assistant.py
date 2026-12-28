@@ -63,9 +63,12 @@ def configuration():
     return endpoint, key, model
 
 
-def evidence(row, slot):
+def evidence(row, slot, question=None):
     data = []
     for i, c in enumerate(row["checks"], 1):
+        if question == "checklist" and (c["outcome"]!="observed" or
+                row["remediation"].get(c["rule"],"open") not in ("open","in_progress")):
+            continue
         if slot and slot != i:
             continue
         if row["source"] == "import":
@@ -82,6 +85,8 @@ def evidence(row, slot):
 
 
 QUESTIONS = {
+    "beginner": "Explain this issue to a beginner. Define technical terms and give an everyday example.",
+    "checklist": "Make an ordered remediation checklist for the pending observations, highest risk first.",
     "priority": "Rank the most important reported issues and explain what to address first.",
     "impact": "Explain who might be affected by this reported issue and what remains uncertain.",
     "fix": "Give practical defensive remediation steps for this finding in order.",
@@ -91,7 +96,7 @@ QUESTIONS = {
 
 def explain(row, slot, question=None):
     endpoint, key, model = configuration()
-    facts = evidence(row, slot)
+    facts = evidence(row, slot, question)
     task = "Explain this observation" if slot else "Summarize the assessment in plain English"
     if question:
         task = QUESTIONS[question]

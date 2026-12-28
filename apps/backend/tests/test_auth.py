@@ -417,6 +417,50 @@ def ai_report(simulation):
     return headers, "/api/scans/"+row["id"],row
 
 
+def test_security_activity_and_issue(ai_report, simulation):
+    headers,scan,row = ai_report
+    other=login("two")
+    draft=scan+"/github-draft"
+    assert client.get("/api/security").status_code==401
+    assert not client.get("/api/security",headers=other).json()["records"]
+    assert client.post(draft,json={"slot":1},headers=other).status_code==404
+    result=client.post(draft,json={"slot":1},headers=headers)
+    assert result.status_code==200 and "\n## Remediation\n- [ ] " in result.json()["body"]
+    assert all(s not in result.text for s in ("Ignore previous","private","ABC1",row["hostname"]))
+    assert client.post(scan+"/remediation",headers=headers,json={"rule":"ABC1","status":"resolved"}).is_success
+    data=client.get("/api/security",headers=headers).json()
+    assert data["changes"][0]["decision"]=="resolved"
+    assert data["records"][0]["counts"]["other"]>=1
+    assert sum(data["records"][0]["pending"].values())==1
+    assert client.post(simulation[1]+"/revoke",headers=headers).is_success
+    assert not client.get("/api/security",headers=headers).json()["records"]
+    assert not client.post(draft,json={"slot":1},headers=headers).is_success
+
+
+def test_category_mapping(simulation):
+    h,url,_=simulation
+    doc={"format":"zerotrace-1","hostname":"app.fixture.org","findings":[
+        {"id":"X1","title":"SQL injection","severity":"high","owasp":"A01"},
+        {"id":"X2","title":"Custom","severity":"low","owasp":"A09"}]}
+    assert client.post(url+"/imports",headers=h,json=doc).status_code==422
+    doc["findings"][0]["owasp"]="A05"
+    assert client.post(url+"/imports",headers=h,json=doc).is_success
+    data=client.get("/api/security",headers=h).json()
+    assert data["records"][0]["counts"]=={"A05":1,"A09":1}
+
+
+def test_pending_copilot(ai_report,providers):
+    h,path,_=ai_report
+    calls,replies=providers
+    replies.extend([completion("E1"),completion("E2")])
+    body={"kind":"explanation","slot":1,"question":"beginner","consent":True}
+    assert client.post(path+"/insights",headers=h,json=body).is_success
+    assert client.post(path+"/remediation",headers=h,json={"rule":"ABC1","status":"resolved"}).is_success
+    body.update(kind="summary",slot=0,question="checklist")
+    assert client.post(path+"/insights",headers=h,json=body).is_success
+    assert b"E1" not in calls[-1].content and b"E2" in calls[-1].content
+
+
 def test_copilot(ai_report, providers):
     headers,scan,row = ai_report
     calls,replies = providers

@@ -1,10 +1,13 @@
+import Security from "../security";
+import {cookies} from "next/headers";
+import {api,cookieName} from "../../session";
 import Theme from "../../theme";
 import Brand from "../../brand";
-import {LayoutGrid,Globe2,ClipboardList,Sparkles,Boxes,Files,Activity,LogOut,Radio,CalendarCheck} from "lucide-react";
+import {ShieldCheck,LayoutGrid,Globe2,ClipboardList,Sparkles,Boxes,Files,Activity,LogOut,Radio,CalendarCheck} from "lucide-react";
 
 const menu=[
   ["","Overview",LayoutGrid],["targets","Targets",Globe2],["assessments","Assessments",ClipboardList],["monitoring","Monitoring",Radio],
-  ["reviews","Reviews",CalendarCheck],["insights","AI insights",Sparkles],["dependencies","Dependencies",Boxes],["reports","Reports",Files],["activity","Activity",Activity]
+  ["security","OWASP & activity",ShieldCheck],["reviews","Reviews",CalendarCheck],["insights","AI insights",Sparkles],["dependencies","Dependencies",Boxes],["reports","Reports",Files],["activity","Activity",Activity]
 ] as const;
 import { notFound } from "next/navigation";
 import Reviews from "../reviews";
@@ -34,8 +37,10 @@ export default async function Dashboard({params,searchParams}: {params: Promise<
   const insights = section?.join("/") === "insights";
   const activity = section?.join("/") === "activity";
   const reports = section?.join("/") === "reports";
-  if (section && !reviews && !monitoring && !targets && !assessments && !insights && !dependencies && !activity && !reports) notFound();
+  const security=section?.join("/")==="security";
+  if (section && !security && !reviews && !monitoring && !targets && !assessments && !insights && !dependencies && !activity && !reports) notFound();
   const data = await workspace();
+  const response=security?await api("security",{headers:{Authorization:"Bearer "+(await cookies()).get(cookieName)?.value}}):null;
   const current=section?.[0] || "";
   return <main className="desk">
     <header>
@@ -51,7 +56,7 @@ export default async function Dashboard({params,searchParams}: {params: Promise<
         <div><p>{data.workspace.name}</p><h1>{menu.find(([slug])=>slug===current)?.[1]}</h1></div>
         <span>{data.email}</span>
       </div>
-    {reviews ? <Reviews notice={(await searchParams).notice}/> : monitoring ? <Monitoring notice={(await searchParams).notice}/> : reports ? <Reports params={await searchParams}/> : insights || dependencies ? <Intelligence dependencies={dependencies} params={await searchParams}/> :
+    {security ? response?.ok ? <Security data={await response.json()}/> : <p>Activity unavailable. Refresh to retry.</p> : reviews ? <Reviews notice={(await searchParams).notice}/> : monitoring ? <Monitoring notice={(await searchParams).notice}/> : reports ? <Reports params={await searchParams}/> : insights || dependencies ? <Intelligence dependencies={dependencies} params={await searchParams}/> :
       assessments ? <Assessments notice={(await searchParams).notice}/> : targets ? <Targets notice={(await searchParams).notice}/> : <div className="pb-12">
       {!section && <Overview/>}
       <section className="rounded-3xl border border-white/15 bg-slate-950/40 p-6">

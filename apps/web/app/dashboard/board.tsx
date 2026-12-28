@@ -63,6 +63,7 @@ function Provenance({run}:{run:Run}) {
   </div>;
 }
 
+import GithubDraft from "./github";
 function Finding({run,c}:{run:Run;c:Check}) {
   const [pending,start]=useTransition();
   const [error,setError]=useState("");
@@ -87,6 +88,7 @@ function Finding({run,c}:{run:Run;c:Check}) {
           :"Check where the reported text is rendered. Use framework escaping or textContent. Sanitize rich HTML and confirm plain text stays inert."}</p>
       </div>}
       <Provenance run={run}/>
+      {run.source!=="fixture"&&<GithubDraft record={run.id} slot={run.checks.indexOf(c)+1}/>}
       <label className="mt-4 flex flex-wrap items-center gap-3 text-sm">Remediation
         <select className="control" disabled={pending} value={current} onChange={e=>{
           const value=e.target.value;

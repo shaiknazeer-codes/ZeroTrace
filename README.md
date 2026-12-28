@@ -12,6 +12,16 @@ On Overview, select a completed or partial record. For a nine-check owner or syn
 
 Open Ask security copilot below the timeline and select a finding or the whole-record priority question. The server accepts only predefined questions, requires consent and rechecks membership and the original grant. The model receives the same restricted evidence fields as AI Insights. Answers are temporary, include expandable citations, and never replace report guidance. Changing records clears the conversation. Hosted Gemini requests count toward provider quotas. Free-tier data may be used for product improvement.
 
+Type “Explain E2”, then “How do I fix it?” to continue with that observation. Local topic matching keeps the actual prompt in the tab. “Show unresolved critical findings” and “What changed?” work offline on loaded records. The AI checklist uses only open and in-progress observations. The last six turns are visible until cleared or the record changes.
+
+## Security activity and issue tracking
+
+Open **OWASP & activity** to filter the last 91 UTC days by host, source or day. The dashboard uses current grants, the latest 200 completed or partial records and up to 1,000 grouped status updates. Selecting a date filters by record creation date. Pending counts reflect the latest workflow decision. Synthetic records have their own filter.
+
+The [OWASP Top 10 for 2025](https://owasp.org/Top10/2025/) view groups observations by control, exact recognized title or supported CWE. A zerotrace-1 finding may include an optional `owasp` code from A01 through A10. Conflicts with known mappings are rejected. Importer labels remain claims. Empty categories provide no assurance.
+
+Expand an owner or imported finding on Overview, choose **GitHub issue**, enter owner/repository and preview the sanitized draft. Approval reveals a [prefilled GitHub issue link](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue). Use a private repository and check visibility before submitting on GitHub. Draft URLs can remain in browser history. ZeroTrace stores no GitHub credentials and does not sync issue status.
+
 ## Reading a report
 
 For imported SQL injection and cross-site scripting (XSS), download the [example report](apps/web/public/report.example.json). Replace its hostname and sample rows with your own assessment data. Upload it from Overview for the exact authorized target. Use **Weakness category** to filter the results, then expand a finding to see its source and defensive guidance.

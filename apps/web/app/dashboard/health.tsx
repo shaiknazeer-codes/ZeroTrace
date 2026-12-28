@@ -70,6 +70,6 @@ export default function Health({runs,demo=false,onSelect}:{runs:Run[];demo?:bool
       <p className="mt-2">Each of nine checks has equal weight. The score is the percentage that passed, rounded to a whole number. Unknowns earn no points. At least six checks must be conclusive. A score describes this record only. Changing remediation status does not change measured evidence.</p>
       <p className="mt-2">Imports lack a complete checklist, so their bars count reported findings. Select a bar to inspect that date. Only the same target, source and rule version appear together. Synthetic results describe an example.</p>
     </details>
-    {!demo && <Copilot key={current.id} run={current}/>}
+    {!demo && <Copilot previous={points[index-1]} key={current.id} run={current}/>}
   </section>
 }
